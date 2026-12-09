@@ -300,7 +300,7 @@ jobs:
 
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment.outputs.page_url || steps.deployment-retry.outputs.page_url }}
 
     steps:
       - name: Checkout sources
@@ -354,8 +354,20 @@ jobs:
         with:
           path: benchmarks/build/ci/site
 
+      # The artifact listing can lag the upload by a moment, so deploy-pages sometimes reports
+      # "No artifacts named github-pages"; one delayed retry gets past it.
       - name: Deploy benchmark pages
         id: deployment
+        continue-on-error: true
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+
+      - name: Wait before retrying deploy
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 30
+
+      - name: Retry deploy benchmark pages
+        id: deployment-retry
+        if: steps.deployment.outcome == 'failure'
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
 
   # Removes a closed PR's data from the published site. Fork PRs never publish,
@@ -378,7 +390,7 @@ jobs:
 
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment.outputs.page_url || steps.deployment-retry.outputs.page_url }}
 
     steps:
       - name: Checkout sources
@@ -422,7 +434,18 @@ jobs:
         with:
           path: benchmarks/build/pages-cleanup/site
 
+      # Same artifact-listing lag as in deploy-pages above; one delayed retry.
       - name: Deploy benchmark pages
         id: deployment
         if: steps.assemble.outputs.ready == 'true'
+        continue-on-error: true
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+
+      - name: Wait before retrying deploy
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 30
+
+      - name: Retry deploy benchmark pages
+        id: deployment-retry
+        if: steps.deployment.outcome == 'failure'
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
